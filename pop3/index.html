@@ -860,10 +860,12 @@ function pbHandleFiles(fileList){
 function pbSwitchTab(name){
  document.querySelectorAll('#popTabs .ptab').forEach(b=>{ const on=b.dataset.ptab===name; b.classList.toggle('active',on); b.setAttribute('aria-pressed',on?'true':'false'); });
  const isPop=name==='pop';
- $('bundle').hidden=!isPop;
- document.querySelector('main').hidden=!isPop;
- $('dataSection').hidden=name!=='data';
- $('installSection').hidden=name!=='install';
+ /* main には元CSSの display:grid があり hidden 属性だけでは消えないため、inline style でも切り替える */
+ $('bundle').hidden=!isPop; $('bundle').style.display=isPop?'':'none';
+ const mainEl=document.querySelector('main');
+ mainEl.hidden=!isPop; mainEl.style.display=isPop?'':'none';
+ $('dataSection').hidden=name!=='data'; $('dataSection').style.display=name==='data'?'':'none';
+ $('installSection').hidden=name!=='install'; $('installSection').style.display=name==='install'?'':'none';
  if(name==='data') pbRenderData();
  if(name==='install') pbRenderInstall();
  window.scrollTo({top:0,behavior:'smooth'});
