@@ -401,6 +401,7 @@ function render() {
  const draw={bundle:panel,bundlePoint:bundlePointPanel,point:pointPanel}[designType];
  draw($('design'),false,0);
  draw($('design'),true,190);
+ shape('rect',{x:0,y:0,width:600,height:190,fill:'#ffffff'},$('design'));
  $('marks').replaceChildren();
  const W=100, PH=100;
  const gx=3*600/W, gy=3*H/PH, lx=7*600/W, ly=7*H/PH;
