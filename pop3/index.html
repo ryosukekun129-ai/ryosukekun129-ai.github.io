@@ -55,7 +55,7 @@ button{width:100%;border:0;border-radius:7px;padding:13px;background:var(--accen
  .print-sheet{width:210mm;height:297mm;position:relative;break-after:page;page-break-after:always;overflow:hidden}
  .print-sheet:last-child{break-after:auto;page-break-after:auto}
  .print-sheet.single{display:flex;align-items:center;justify-content:center}
- .print-sheet.grid{display:grid;grid-template-columns:100mm 100mm;grid-template-rows:100mm 100mm;gap:2mm;align-content:center;justify-content:center}
+ .print-sheet.grid{display:grid;grid-template-columns:98mm 98mm;grid-template-rows:98mm 98mm 98mm;gap:1mm 2mm;align-content:center;justify-content:center}
  .print-pop{display:block;width:100mm;height:100mm;overflow:visible;flex:none}
  .print-pop .crop{display:none}
  .single .crop{display:inline}
@@ -92,7 +92,7 @@ dialog::backdrop{background:#0005}dialog h2{margin-top:0;font-size:20px}.dialog-
 @media(max-width:760px){#bundle{margin:16px 14px 0;padding:16px}}
 @media print{#bundle{display:none!important}}
 </style>
-<meta name="description" content="100×100mmの値引きPOPを作成し、A4に最大4枚まで印刷・PDF保存できるアプリ">
+<meta name="description" content="100×100mmの値引きPOPを作成し、A4に最大6枚まで印刷・PDF保存できるアプリ">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#24683c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -135,7 +135,20 @@ button.danger:hover{background:#8c1d17}
 .pb-table tbody tr{cursor:pointer}
 .pb-table .td-name{font-weight:bold}
 @media(max-width:760px){#popTabs{padding:0 14px}#dataSection,#installSection{margin:16px 14px 0;padding:16px}.file-row,.inst-row{flex-direction:column}.file-btns{display:flex}.inst-row>button{width:100%}}
-@media print{#popTabs,#dataSection,#installSection{display:none!important}main{display:block!important}}
+@media print{#popTabs,#dataSection,#installSection,#printPreview{display:none!important}.print-sheet.grid .print-pop{width:98mm;height:98mm}}
+/* 印刷プレビュー（v3） */
+#printPreview{max-width:1152px;margin:24px auto 0;padding:24px;background:#fff;border:1px solid #dbe3dc;border-radius:12px}
+#printPreview h2{font-size:20px;margin:0 0 6px}
+#ppSheets{display:grid;gap:18px;margin-top:14px}
+.pp-sheet{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:210/297;border:1px solid #dbe3dc;background:#fff;overflow:hidden}
+.pp-inner{position:absolute;top:0;left:0;width:210mm;height:297mm;transform-origin:0 0}
+.pp-inner .print-sheet{width:210mm;height:297mm;position:relative;overflow:hidden}
+.pp-inner .print-sheet.single{display:flex;align-items:center;justify-content:center}
+.pp-inner .print-sheet.grid{display:grid;grid-template-columns:98mm 98mm;grid-template-rows:98mm 98mm 98mm;gap:1mm 2mm;align-content:center;justify-content:center}
+.pp-inner .print-pop{display:block;width:100mm;height:100mm;overflow:visible;flex:none}
+.pp-inner .print-sheet.grid .print-pop{width:98mm;height:98mm}
+.pp-inner .print-pop .crop{display:none}
+@media(max-width:760px){#printPreview{margin:16px 14px 0;padding:16px}}
 </style>
 </head>
 <body>
@@ -177,7 +190,7 @@ button.danger:hover{background:#8c1d17}
 </fieldset>
 <p id="notice" role="status"></p>
 <button id="print">印刷・PDFに保存</button>
-<p class="hint">A4・倍率100％（実際のサイズ）・余白なし・ヘッダーとフッターなしで印刷してください。入力と印刷リストは再読み込みで消えます。2列印刷は左右の余白が4mmになるため、プリンターの印刷可能範囲を確認してください。</p>
+<p class="hint">A4・倍率100％（実際のサイズ）・余白なし・ヘッダーとフッターなしで印刷してください。入力と印刷リストは再読み込みで消えます。2列印刷は左右の余白が6mmになるため、プリンターの印刷可能範囲を確認してください。</p>
 </section>
 <section class="preview" aria-label="印刷プレビュー">
 <div class="preview-heading"><strong>仕上がりプレビュー</strong><span id="sizeLabel"></span></div>
@@ -194,6 +207,11 @@ button.danger:hover{background:#8c1d17}
 <p class="hint">写真の配置をベクトルで再構成。文字や数字を変更しても、各要素は指定した枠内に収まります。</p>
 </section>
 </main>
+<section id="printPreview" aria-label="印刷プレビュー">
+<h2>印刷プレビュー</h2>
+<p class="hint" id="ppInfo">印刷ボタンで印刷される内容です。</p>
+<div id="ppSheets"></div>
+</section>
 <section id="batch" aria-label="印刷リスト">
 <div class="batch-head"><h2>印刷リスト <span id="count">0枚</span></h2><button id="clear" type="button" hidden>すべて削除</button></div>
 <p id="batchInfo" class="hint">まだ追加されていません。追加しない場合は、編集中のPOPをA4中央に1枚印刷します。</p>
@@ -477,10 +495,10 @@ function copyArt(source){
 function buildPrint(){
  const out=$('printOutput'); out.replaceChildren();
  const sources=queue.length?queue.map(item=>item.svg):[$('art')];
- for(let i=0;i<sources.length;i+=4){
+ for(let i=0;i<sources.length;i+=6){
   const sheet=document.createElement('div');
   sheet.className='print-sheet '+(queue.length?'grid':'single');
-  for(const source of sources.slice(i,i+4)){
+  for(const source of sources.slice(i,i+6)){
    const svg=copyArt(source);svg.querySelectorAll('text').forEach(t=>{const f=t.getAttribute('fill');if(f&&f.includes('red'))t.setAttribute('fill','#e60019');});svg.classList.add('print-pop');sheet.append(svg);
   }
   out.append(sheet);
@@ -501,7 +519,7 @@ function updateList(){
  $('count').textContent=queue.length+'枚';
  $('clear').hidden=!queue.length;
  $('batchInfo').textContent=queue.length
-  ? 'A4 '+Math.ceil(queue.length/4)+'ページ・1ページ最大4枚（100×100mm／2列×2段）。追加した順に並びます。'
+  ? 'A4 '+Math.ceil(queue.length/6)+'ページ・1ページ最大6枚（98×98mm／2列×3段）。追加した順に並びます。'
   : 'まだ追加されていません。追加しない場合は、編集中のPOPをA4中央に1枚印刷します。';
  $('notice').textContent=queue.length
   ? '印刷対象：リストの'+queue.length+'枚。編集中の内容は「追加」を押すまで印刷対象に入りません。'
@@ -540,7 +558,7 @@ $('add').addEventListener('click',()=>{
  for(const id of ids) $(id).value='';
  render();
  updateList();
- $('inputName').focus();
+ window.scrollTo({top:0,behavior:'smooth'});
 });
 $('clear').addEventListener('click',()=>{queue.length=0;updateList();render();});
 $('print').addEventListener('click',()=>{
@@ -637,6 +655,9 @@ function pbHitBlock(rec){
  const btn=document.createElement('button'); btn.type='button'; btn.textContent='この内容でPOPを作る';
  btn.addEventListener('click',()=>applyToPop(rec,wrap));
  row.append(btn);
+ const pbtn=document.createElement('button'); pbtn.type='button'; pbtn.textContent='印刷リストに追加';
+ pbtn.addEventListener('click',()=>{ const add=$('add'); if(add) add.click(); });
+ row.append(pbtn);
  const ibtn=document.createElement('button'); ibtn.type='button';
  if(pbIsInstalled(rec)){ ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; }
  else { ibtn.textContent='設置した'; ibtn.addEventListener('click',()=>{ pbAddInstalled(rec); ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; }); }
@@ -906,6 +927,30 @@ pbRenderInstall();
  const q=new URLSearchParams(location.search).get('scan');
  if(q){ $('inputJan').value=q; lookupJan(q); history.replaceState(null,'',location.pathname); }
 })();
+
+/* --- 印刷プレビュー（v3・2026-12-01）: #printOutput をそのまま縮小表示する --- */
+function pbRenderPreview(){
+ const pp=$('ppSheets'); if(!pp) return;
+ const out=$('printOutput'); pp.replaceChildren();
+ const sheets=out?out.querySelectorAll('.print-sheet'):[];
+ const info=$('ppInfo');
+ if(info) info.textContent=sheets.length?('印刷ボタンで印刷される内容です（A4 '+sheets.length+'ページ）。'):'まだ印刷内容がありません。';
+ sheets.forEach(sh=>{
+  const wrap=document.createElement('div'); wrap.className='pp-sheet';
+  const inner=document.createElement('div'); inner.className='pp-inner';
+  inner.append(sh.cloneNode(true)); wrap.append(inner); pp.append(wrap);
+ });
+ pbFitPreview();
+}
+function pbFitPreview(){
+ document.querySelectorAll('#ppSheets .pp-sheet').forEach(w=>{
+  const inner=w.querySelector('.pp-inner'); if(!inner) return;
+  const scale=w.clientWidth/793.7; if(scale>0) inner.style.transform='scale('+scale+')';
+ });
+}
+if($('printOutput')) new MutationObserver(()=>pbRenderPreview()).observe($('printOutput'),{childList:true});
+window.addEventListener('resize',pbFitPreview);
+pbRenderPreview();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}</script>
 </body>
