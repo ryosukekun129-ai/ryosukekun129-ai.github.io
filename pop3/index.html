@@ -559,7 +559,7 @@ $('add').addEventListener('click',()=>{
  for(const id of ids) $(id).value='';
  render();
  updateList();
- window.scrollTo({top:0,behavior:'smooth'});
+ /* 追加後のフォーカス移動はしない（2026-12-01） */
 });
 $('clear').addEventListener('click',()=>{queue.length=0;updateList();render();});
 $('print').addEventListener('click',()=>{
@@ -657,11 +657,11 @@ function pbHitBlock(rec){
  btn.addEventListener('click',()=>applyToPop(rec,wrap));
  row.append(btn);
  const pbtn=document.createElement('button'); pbtn.type='button'; pbtn.textContent='印刷リストに追加';
- pbtn.addEventListener('click',()=>{ const add=$('add'); if(add) add.click(); });
+ pbtn.addEventListener('click',()=>{ const add=$('add'); if(add){ pbAddScrollSuppressed=true; add.click(); pbAddScrollSuppressed=false; } });
  row.append(pbtn);
  const ibtn=document.createElement('button'); ibtn.type='button';
  if(pbIsInstalled(rec)){ ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; }
- else { ibtn.textContent='設置した'; ibtn.addEventListener('click',()=>{ pbAddInstalled(rec); ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; }); }
+ else { ibtn.textContent='設置した'; ibtn.addEventListener('click',()=>{ pbAddInstalled(rec); ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; window.scrollTo({top:0,behavior:'smooth'}); }); }
  row.append(ibtn);
  wrap.append(row);
  return wrap;
@@ -952,6 +952,19 @@ function pbFitPreview(){
 if($('printOutput')) new MutationObserver(()=>pbRenderPreview()).observe($('printOutput'),{childList:true});
 window.addEventListener('resize',pbFitPreview);
 pbRenderPreview();
+
+/* --- 追加後のスクロール制御（2026-12-01） ---
+   フォームの「印刷リストに追加」が成功したときだけ先頭へスクロールする。
+   照合結果のボタンから追加した場合はスクロールしない（続けて「設置した」を押せるように）。
+   「設置した」を押した後にスクロールするのは pbHitBlock 側。 */
+let pbAddScrollSuppressed=false;
+let pbLastCountText=($('count')||{}).textContent||'';
+if($('count')) new MutationObserver(()=>{ pbLastCountText=$('count').textContent; }).observe($('count'),{childList:true,characterData:true,subtree:true});
+if($('add')) $('add').addEventListener('click',()=>{
+ const now=($('count')||{}).textContent||'';
+ const added = now!==pbLastCountText; pbLastCountText=now;
+ if(added && !pbAddScrollSuppressed) window.scrollTo({top:0,behavior:'smooth'});
+});
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}</script>
 </body>
