@@ -653,9 +653,6 @@ function pbHitBlock(rec){
  wrap.append(name,promo,bundleLine('種類：'+rec.s),bundleLine('期間：'+fmtPeriod(rec.a,rec.b)),bundleLine('JAN：'+rec.j),bundleLine('データ：'+rec._fname));
  if(rec.k) wrap.append(bundleLine('企画：'+rec.k));
  const row=document.createElement('div'); row.className='b-btnrow';
- const btn=document.createElement('button'); btn.type='button'; btn.textContent='この内容でPOPを作る';
- btn.addEventListener('click',()=>applyToPop(rec,wrap));
- row.append(btn);
  const pbtn=document.createElement('button'); pbtn.type='button'; pbtn.textContent='印刷リストに追加';
  pbtn.addEventListener('click',()=>{ applyToPop(rec,wrap); const add=$('add'); if(add){ pbAddScrollSuppressed=true; add.click(); pbAddScrollSuppressed=false; } });
  row.append(pbtn);
@@ -674,12 +671,14 @@ function showBundle(rec,jan){
   return;
  }
  box.append(pbHitBlock(rec));
+ applyToPop(rec, box.querySelector('.b-hit'));
 }
 function showBundleHits(recs,jan){
  const box=$('bundleResult'); box.replaceChildren(); box.classList.add('show');
  const t=document.createElement('div'); t.className='b-name'; t.textContent=recs.length+'件の設定が見つかりました';
  box.append(t, bundleLine('同じJANに複数の設定があります。優劣は付けず全部表示しています。使う設定を確認してください。'));
  for(const r of recs) box.append(pbHitBlock(r));
+ if(recs.length) applyToPop(recs[0], box.querySelector('.b-hit'));
 }
 function lookupJan(raw){
  const jan=(raw||'').replace(/\D/g,'');

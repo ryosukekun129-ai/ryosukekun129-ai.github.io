@@ -1,4 +1,4 @@
-const CACHE = "pop3-v15-20261201";
+const CACHE = "pop3-v16-20261202";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
