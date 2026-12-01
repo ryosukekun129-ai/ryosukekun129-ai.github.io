@@ -644,7 +644,7 @@ function applyToPop(rec,box){
  $('inputName').value=rec.n;
  if(!$('inputCopies').value) $('inputCopies').value='1';
  render();
- document.querySelector('main').scrollIntoView({behavior:'smooth'});
+ /* 画面は動かさない（2026-12-01 v15：①②③を連続で押せるように） */
 }
 function pbHitBlock(rec){
  const wrap=document.createElement('div'); wrap.className='b-hit';
@@ -657,7 +657,7 @@ function pbHitBlock(rec){
  btn.addEventListener('click',()=>applyToPop(rec,wrap));
  row.append(btn);
  const pbtn=document.createElement('button'); pbtn.type='button'; pbtn.textContent='印刷リストに追加';
- pbtn.addEventListener('click',()=>{ const add=$('add'); if(add){ pbAddScrollSuppressed=true; add.click(); pbAddScrollSuppressed=false; } });
+ pbtn.addEventListener('click',()=>{ applyToPop(rec,wrap); const add=$('add'); if(add){ pbAddScrollSuppressed=true; add.click(); pbAddScrollSuppressed=false; } });
  row.append(pbtn);
  const ibtn=document.createElement('button'); ibtn.type='button';
  if(pbIsInstalled(rec)){ ibtn.textContent='設置済み（設置一覧にあります）'; ibtn.disabled=true; }
