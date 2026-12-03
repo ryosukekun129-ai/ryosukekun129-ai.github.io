@@ -149,6 +149,9 @@ button.danger:hover{background:#8c1d17}
 .pp-inner .print-sheet.grid .print-pop{width:98mm;height:98mm}
 .pp-inner .print-pop .crop{display:none}
 @media(max-width:760px){#printPreview{margin:16px 14px 0;padding:16px}}
+.pp-overlay{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr;pointer-events:none}
+.pp-cell{display:flex;align-items:flex-end;justify-content:flex-end;padding:8px}
+.pp-color-btn{pointer-events:auto;border:1px solid #8a9a8d;background:rgba(255,255,255,.92);color:#23402c;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
@@ -586,7 +589,7 @@ updateList();
 </section>
 <section id="installSection" aria-label="設置一覧" hidden>
 <h2>設置一覧（撤去一覧）</h2>
-<p class="hint">判定結果で「設置した」を押したPOPの一覧です。期間終了日が近い順（撤去が来る順）に並んでいます。撤去したら「撤去した」を押して消してください。</p>
+<p class="hint">判定結果で「設置した」を押したPOPの一覧です。種類ごと（ポイント→バンドルポイント→バンドル）にまとめ、その中で期間終了日が近い順に並んでいます。撤去したら「撤去した」を押して消してください。</p>
 <p class="b-line" id="pbInstallSummary"></p>
 <div id="pbInstallList"></div>
 </section>
@@ -727,9 +730,10 @@ function pbUpdateInstallBadge(){
  badge.classList.toggle('urgent',over>0);
  badge.title= over? ('期限切れ '+over+'件') : '';
 }
+function pbPopTypeRank(e){ const p=e.p||''; if(/\u500d/.test(p)) return 0; if(/\u30dd\u30a4\u30f3\u30c8|pt/i.test(p)) return 1; return 2; }
 function pbRenderInstall(){
  const box=$('pbInstallList'); if(!box) return; box.replaceChildren();
- const list=[...pbInstalled].sort((x,y)=> x.b<y.b?-1:x.b>y.b?1:(x.installedAt<y.installedAt?-1:1));
+ const list=[...pbInstalled].sort((x,y)=> (pbPopTypeRank(x)-pbPopTypeRank(y)) || (x.b<y.b?-1:x.b>y.b?1:(x.installedAt<y.installedAt?-1:1)));
  const over=list.filter(e=>pbDaysLeft(e.b)<0).length;
  $('pbInstallSummary').textContent= list.length? ('設置中 '+list.length+'件'+(over? '（うち期限切れ '+over+'件）':'')) : '';
  if(!list.length){ box.append(bundleLine('まだ設置したPOPはありません。判定結果で「設置した」を押すと、ここに追加されます。')); pbUpdateInstallBadge(); return; }
@@ -886,6 +890,7 @@ function pbSwitchTab(name){
  $('bundle').hidden=!isPop; $('bundle').style.display=isPop?'':'none';
  const mainEl=document.querySelector('main');
  mainEl.hidden=!isPop; mainEl.style.display=isPop?'':'none';
+ $('printPreview').hidden=!isPop; $('printPreview').style.display=isPop?'':'none';
  $('dataSection').hidden=name!=='data'; $('dataSection').style.display=name==='data'?'':'none';
  $('installSection').hidden=name!=='install'; $('installSection').style.display=name==='install'?'':'none';
  if(name==='data') pbRenderData();
@@ -929,16 +934,57 @@ pbRenderInstall();
 })();
 
 /* --- 印刷プレビュー（v3・2026-12-01）: #printOutput をそのまま縮小表示する --- */
+function pbPaletteSwap(svg, fromMode){
+ const toMode=fromMode==='green'?'purple':'green';
+ const from=palettes[fromMode], to=palettes[toMode];
+ const framePairs=from.frame.map((hex,i)=>[hex,to.frame[i]]);
+ const washPair=[from.wash,to.wash];
+ const starPair=[from.star,to.star];
+ const els=[svg,...svg.querySelectorAll('*')];
+ for(const el of els){
+  for(const attr of [...el.attributes]){
+   let jobs;
+   if(attr.name==='stop-color') jobs=[...framePairs, washPair];
+   else jobs=[starPair, washPair, ...framePairs.filter(pr=>pr[0]!==from.star)];
+   let nv=attr.value;
+   jobs.forEach((pr,idx)=>{ nv=nv.split(pr[0]).join('\u0001'+idx+'\u0002'); });
+   jobs.forEach((pr,idx)=>{ nv=nv.split('\u0001'+idx+'\u0002').join(pr[1]); });
+   if(nv!==attr.value) el.setAttribute(attr.name,nv);
+  }
+ }
+}
+function pbRecolorQueueItem(qi){
+ const item=queue[qi]; if(!item) return;
+ pbPaletteSwap(item.svg, item.mode);
+ item.mode=item.mode==='green'?'purple':'green';
+ updateList();
+}
 function pbRenderPreview(){
  const pp=$('ppSheets'); if(!pp) return;
  const out=$('printOutput'); pp.replaceChildren();
- const sheets=out?out.querySelectorAll('.print-sheet'):[];
  const info=$('ppInfo');
- if(info) info.textContent=sheets.length?('印刷ボタンで印刷される内容です（A4 '+sheets.length+'ページ）。'):'まだ印刷内容がありません。';
- sheets.forEach(sh=>{
+ if(typeof queue==='undefined' || !queue.length){
+  if(info) info.textContent='印刷リストは空です。POPを追加すると、ここに印刷イメージが表示されます。';
+  return;
+ }
+ const sheets=out?out.querySelectorAll('.print-sheet'):[];
+ if(info) info.textContent='印刷ボタンで印刷される内容です（A4 '+sheets.length+'ページ）。各POPの色はボタンで変更できます。';
+ sheets.forEach((sh,si)=>{
   const wrap=document.createElement('div'); wrap.className='pp-sheet';
   const inner=document.createElement('div'); inner.className='pp-inner';
-  inner.append(sh.cloneNode(true)); wrap.append(inner); pp.append(wrap);
+  inner.append(sh.cloneNode(true)); wrap.append(inner);
+  const overlay=document.createElement('div'); overlay.className='pp-overlay';
+  for(let c=0;c<6;c++){
+   const qi=si*6+c; const cell=document.createElement('div'); cell.className='pp-cell';
+   if(qi<queue.length){
+    const b=document.createElement('button'); b.type='button'; b.className='pp-color-btn';
+    b.textContent=queue[qi].mode==='green'?'紫に変更':'緑に変更';
+    b.addEventListener('click',()=>pbRecolorQueueItem(qi));
+    cell.append(b);
+   }
+   overlay.append(cell);
+  }
+  wrap.append(overlay); pp.append(wrap);
  });
  pbFitPreview();
 }
