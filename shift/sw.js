@@ -1,4 +1,4 @@
-const CACHE = "shift-v5-20261209";
+const CACHE = "shift-v6-20261209";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./optimizer.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
